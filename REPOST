@@ -1,0 +1,738 @@
+
+-- Main UI Controller
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+local Camera = Workspace.CurrentCamera
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Settings Module
+local Settings = {
+    Aimbot = {
+        Enabled = false,
+        Smoothness = 0.5,
+        FOV = 100,
+        TargetPart = "Head",
+        WallCheck = true,
+        TeamCheck = true
+    },
+    ESP = {
+        Enabled = false,
+        BoxESP = true,
+        SkeletonESP = true,
+        ShowDistance = true,
+        ShowHealth = true,
+        MaxDistance = 1000,
+        BoxColor = Color3.fromRGB(255, 0, 0),
+        SkeletonColor = Color3.fromRGB(0, 255, 255),
+        TextColor = Color3.fromRGB(255, 255, 255)
+    },
+    WallBang = {
+        Enabled = false,
+        PenetrationPower = 50,
+        MaxPenetrationDepth = 10
+    },
+    Prediction = {
+        Enabled = false,
+        BulletSpeed = 1000,
+        Gravity = 196.2
+    },
+    Visuals = {
+        SkyboxEnabled = false,
+        SkyboxId = ""
+    }
+}
+
+-- UI Creation
+local function CreateUI()
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "GameUI"
+    ScreenGui.ResetOnSpawn = false
+    ScreenGui.Parent = PlayerGui
+    
+    -- Main Frame
+    local MainFrame = Instance.new("Frame")
+    MainFrame.Name = "MainFrame"
+    MainFrame.Size = UDim2.new(0, 300, 0, 400)
+    MainFrame.Position = UDim2.new(0, 10, 0.5, -200)
+    MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+    MainFrame.BorderSizePixel = 0
+    MainFrame.Parent = ScreenGui
+    
+    -- Corner rounding
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 8)
+    Corner.Parent = MainFrame
+    
+    -- Title
+    local Title = Instance.new("TextLabel")
+    Title.Name = "Title"
+    Title.Size = UDim2.new(1, 0, 0, 30)
+    Title.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    Title.Text = "Game Settings"
+    Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Title.TextSize = 16
+    Title.Font = Enum.Font.GothamBold
+    Title.Parent = MainFrame
+    
+    local TitleCorner = Instance.new("UICorner")
+    TitleCorner.CornerRadius = UDim.new(0, 8)
+    TitleCorner.Parent = Title
+    
+    -- Scrolling Frame for options
+    local ScrollingFrame = Instance.new("ScrollingFrame")
+    ScrollingFrame.Name = "Options"
+    ScrollingFrame.Size = UDim2.new(1, -10, 1, -40)
+    ScrollingFrame.Position = UDim2.new(0, 5, 0, 35)
+    ScrollingFrame.BackgroundTransparency = 1
+    ScrollingFrame.ScrollBarThickness = 4
+    ScrollingFrame.Parent = MainFrame
+    
+    local UIListLayout = Instance.new("UIListLayout")
+    UIListLayout.Padding = UDim.new(0, 5)
+    UIListLayout.Parent = ScrollingFrame
+    
+    return ScreenGui, MainFrame, ScrollingFrame
+end
+
+-- Toggle Button Creator
+local function CreateToggle(parent, text, setting, callback)
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(1, -10, 0, 35)
+    Frame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    Frame.BorderSizePixel = 0
+    Frame.Parent = parent
+    
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 6)
+    Corner.Parent = Frame
+    
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(0.7, 0, 1, 0)
+    Label.BackgroundTransparency = 1
+    Label.Text = text
+    Label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Label.TextSize = 14
+    Label.Font = Enum.Font.Gotham
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Position = UDim2.new(0, 10, 0, 0)
+    Label.Parent = Frame
+    
+    local Toggle = Instance.new("TextButton")
+    Toggle.Name = "Toggle"
+    Toggle.Size = UDim2.new(0, 50, 0, 25)
+    Toggle.Position = UDim2.new(1, -60, 0.5, -12.5)
+    Toggle.BackgroundColor3 = setting and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(170, 0, 0)
+    Toggle.Text = setting and "ON" or "OFF"
+    Toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Toggle.TextSize = 12
+    Toggle.Font = Enum.Font.GothamBold
+    Toggle.Parent = Frame
+    
+    local ToggleCorner = Instance.new("UICorner")
+    ToggleCorner.CornerRadius = UDim.new(0, 4)
+    ToggleCorner.Parent = Toggle
+    
+    Toggle.MouseButton1Click:Connect(function()
+        setting = not setting
+        Toggle.BackgroundColor3 = setting and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(170, 0, 0)
+        Toggle.Text = setting and "ON" or "OFF"
+        if callback then callback(setting) end
+    end)
+    
+    return Frame, Toggle
+end
+
+-- Slider Creator
+local function CreateSlider(parent, text, min, max, default, callback)
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(1, -10, 0, 50)
+    Frame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    Frame.BorderSizePixel = 0
+    Frame.Parent = parent
+    
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 6)
+    Corner.Parent = Frame
+    
+    local Label = Instance.new("TextLabel")
+    Label.Size = UDim2.new(1, -10, 0, 20)
+    Label.Position = UDim2.new(0, 10, 0, 5)
+    Label.BackgroundTransparency = 1
+    Label.Text = text .. ": " .. tostring(default)
+    Label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    Label.TextSize = 12
+    Label.Font = Enum.Font.Gotham
+    Label.TextXAlignment = Enum.TextXAlignment.Left
+    Label.Parent = Frame
+    
+    local SliderFrame = Instance.new("Frame")
+    SliderFrame.Name = "SliderFrame"
+    SliderFrame.Size = UDim2.new(1, -20, 0, 8)
+    SliderFrame.Position = UDim2.new(0, 10, 0, 30)
+    SliderFrame.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    SliderFrame.BorderSizePixel = 0
+    SliderFrame.Parent = Frame
+    
+    local SliderCorner = Instance.new("UICorner")
+    SliderCorner.CornerRadius = UDim.new(0, 4)
+    SliderCorner.Parent = SliderFrame
+    
+    local Fill = Instance.new("Frame")
+    Fill.Name = "Fill"
+    Fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
+    Fill.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+    Fill.BorderSizePixel = 0
+    Fill.Parent = SliderFrame
+    
+    local FillCorner = Instance.new("UICorner")
+    FillCorner.CornerRadius = UDim.new(0, 4)
+    FillCorner.Parent = Fill
+    
+    local Drag = Instance.new("TextButton")
+    Drag.Name = "Drag"
+    Drag.Size = UDim2.new(0, 16, 0, 16)
+    Drag.Position = UDim2.new((default - min) / (max - min), -8, 0.5, -8)
+    Drag.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    Drag.Text = ""
+    Drag.Parent = SliderFrame
+    
+    local DragCorner = Instance.new("UICorner")
+    DragCorner.CornerRadius = UDim.new(0.5, 0)
+    DragCorner.Parent = Drag
+    
+    local dragging = false
+    
+    Drag.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+        end
+    end)
+    
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = false
+        end
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            local pos = math.clamp((input.Position.X - SliderFrame.AbsolutePosition.X) / SliderFrame.AbsoluteSize.X, 0, 1)
+            local value = math.floor(min + (pos * (max - min)))
+            Fill.Size = UDim2.new(pos, 0, 1, 0)
+            Drag.Position = UDim2.new(pos, -8, 0.5, -8)
+            Label.Text = text .. ": " .. tostring(value)
+            if callback then callback(value) end
+        end
+    end)
+    
+    return Frame
+end
+
+-- ESP System
+local ESP = {}
+ESP.Players = {}
+ESP.Objects = {}
+
+function ESP:CreateBox(player)
+    local box = {
+        TopLeft = Drawing.new("Line"),
+        TopRight = Drawing.new("Line"),
+        BottomLeft = Drawing.new("Line"),
+        BottomRight = Drawing.new("Line"),
+        Text = Drawing.new("Text")
+    }
+    
+    for _, line in pairs({box.TopLeft, box.TopRight, box.BottomLeft, box.BottomRight}) do
+        line.Thickness = 1
+        line.Color = Settings.ESP.BoxColor
+        line.Visible = false
+    end
+    
+    box.Text.Size = 13
+    box.Text.Color = Settings.ESP.TextColor
+    box.Text.Center = true
+    box.Text.Visible = false
+    
+    return box
+end
+
+function ESP:CreateSkeleton(player)
+    local skeleton = {}
+    local parts = {"Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+                   "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+                   "RightUpperLeg", "RightLowerLeg", "RightFoot"}
+    
+    for _, part in ipairs(parts) do
+        skeleton[part] = Drawing.new("Circle")
+        skeleton[part].Radius = 3
+        skeleton[part].Filled = true
+        skeleton[part].Visible = false
+    end
+    
+    return skeleton
+end
+
+function ESP:GetCharacterParts(character)
+    local parts = {}
+    local partNames = {"Head", "UpperTorso", "LowerTorso", "LeftUpperArm", "LeftLowerArm", "LeftHand",
+                       "RightUpperArm", "RightLowerArm", "RightHand", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+                       "RightUpperLeg", "RightLowerLeg", "RightFoot"}
+    
+    for _, name in ipairs(partNames) do
+        parts[name] = character:FindFirstChild(name)
+    end
+    
+    return parts
+end
+
+function ESP:WorldToScreen(position)
+    local screenPos, onScreen = Camera:WorldToViewportPoint(position)
+    return Vector2.new(screenPos.X, screenPos.Y), onScreen, screenPos.Z
+end
+
+function ESP:IsVisible(targetPosition)
+    if not Settings.Aimbot.WallCheck then return true end
+    
+    local origin = Camera.CFrame.Position
+    local direction = (targetPosition - origin).Unit
+    local distance = (targetPosition - origin).Magnitude
+    
+    local raycastParams = RaycastParams.new()
+    raycastParams.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
+    raycastParams.FilterType = Enum.RaycastFilterType.Blacklist
+    
+    local result = Workspace:Raycast(origin, direction * distance, raycastParams)
+    
+    return result == nil
+end
+
+function ESP:Update()
+    for player, drawings in pairs(self.Players) do
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+        
+        local shouldShow = Settings.ESP.Enabled 
+            and character 
+            and humanoid 
+            and humanoid.Health > 0 
+            and rootPart
+            and player ~= LocalPlayer
+        
+        if shouldShow and Settings.ESP.TeamCheck and player.Team == LocalPlayer.Team then
+            shouldShow = false
+        end
+        
+        if shouldShow then
+            local distance = (rootPart.Position - Camera.CFrame.Position).Magnitude
+            if distance > Settings.ESP.MaxDistance then
+                shouldShow = false
+            end
+            
+            local head = character:FindFirstChild("Head")
+            local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+            
+            if shouldShow and head and torso then
+                local headPos, headOnScreen = self:WorldToScreen(head.Position)
+                local torsoPos, torsoOnScreen = self:WorldToScreen(torso.Position)
+                
+                if headOnScreen and torsoOnScreen then
+                    local height = math.abs(headPos.Y - torsoPos.Y) * 2.5
+                    local width = height * 0.6
+                    
+                    local topLeft = Vector2.new(torsoPos.X - width/2, headPos.Y - height/2)
+                    local bottomRight = Vector2.new(torsoPos.X + width/2, torsoPos.Y + height/2)
+                    
+                    -- Update Box ESP
+                    if Settings.ESP.BoxESP then
+                        drawings.Box.TopLeft.From = topLeft
+                        drawings.Box.TopLeft.To = Vector2.new(bottomRight.X, topLeft.Y)
+                        drawings.Box.TopLeft.Visible = true
+                        drawings.Box.TopLeft.Color = Settings.ESP.BoxColor
+                        
+                        drawings.Box.TopRight.From = Vector2.new(bottomRight.X, topLeft.Y)
+                        drawings.Box.TopRight.To = bottomRight
+                        drawings.Box.TopRight.Visible = true
+                        drawings.Box.TopRight.Color = Settings.ESP.BoxColor
+                        
+                        drawings.Box.BottomLeft.From = topLeft
+                        drawings.Box.BottomLeft.To = Vector2.new(topLeft.X, bottomRight.Y)
+                        drawings.Box.BottomLeft.Visible = true
+                        drawings.Box.BottomLeft.Color = Settings.ESP.BoxColor
+                        
+                        drawings.Box.BottomRight.From = Vector2.new(topLeft.X, bottomRight.Y)
+                        drawings.Box.BottomRight.To = bottomRight
+                        drawings.Box.BottomRight.Visible = true
+                        drawings.Box.BottomRight.Color = Settings.ESP.BoxColor
+                    else
+                        drawings.Box.TopLeft.Visible = false
+                        drawings.Box.TopRight.Visible = false
+                        drawings.Box.BottomLeft.Visible = false
+                        drawings.Box.BottomRight.Visible = false
+                    end
+                    
+                    -- Update Text
+                    drawings.Box.Text.Position = Vector2.new(torsoPos.X, topLeft.Y - 15)
+                    drawings.Box.Text.Visible = true
+                    drawings.Box.Text.Color = Settings.ESP.TextColor
+                    
+                    local text = player.Name
+                    if Settings.ESP.ShowDistance then
+                        text = text .. " [" .. math.floor(distance) .. "m]"
+                    end
+                    if Settings.ESP.ShowHealth then
+                        text = text .. " [" .. math.floor(humanoid.Health) .. "HP]"
+                    end
+                    drawings.Box.Text.Text = text
+                    
+                    -- Update Skeleton ESP
+                    if Settings.ESP.SkeletonESP then
+                        local parts = self:GetCharacterParts(character)
+                        local screenPoints = {}
+                        
+                        for name, part in pairs(parts) do
+                            if part then
+                                local pos, onScreen = self:WorldToScreen(part.Position)
+                                if onScreen then
+                                    screenPoints[name] = pos
+                                    drawings.Skeleton[name].Position = pos
+                                    drawings.Skeleton[name].Visible = true
+                                    drawings.Skeleton[name].Color = Settings.ESP.SkeletonColor
+                                else
+                                    drawings.Skeleton[name].Visible = false
+                                end
+                            end
+                        end
+                    else
+                        for _, circle in pairs(drawings.Skeleton) do
+                            circle.Visible = false
+                        end
+                    end
+                else
+                    self:HideDrawings(drawings)
+                end
+            else
+                self:HideDrawings(drawings)
+            end
+        else
+            self:HideDrawings(drawings)
+        end
+    end
+end
+
+function ESP:HideDrawings(drawings)
+    drawings.Box.TopLeft.Visible = false
+    drawings.Box.TopRight.Visible = false
+    drawings.Box.BottomLeft.Visible = false
+    drawings.Box.BottomRight.Visible = false
+    drawings.Box.Text.Visible = false
+    
+    for _, circle in pairs(drawings.Skeleton) do
+        circle.Visible = false
+    end
+end
+
+function ESP:AddPlayer(player)
+    if player == LocalPlayer then return end
+    
+    self.Players[player] = {
+        Box = self:CreateBox(player),
+        Skeleton = self:CreateSkeleton(player)
+    }
+    
+    player.CharacterAdded:Connect(function(char)
+        wait(1) -- Wait for character to load
+        if not self.Players[player] then
+            self:AddPlayer(player)
+        end
+    end)
+    
+    player.CharacterRemoving:Connect(function()
+        if self.Players[player] then
+            self:HideDrawings(self.Players[player])
+        end
+    end)
+end
+
+function ESP:RemovePlayer(player)
+    if self.Players[player] then
+        local drawings = self.Players[player]
+        
+        -- Clean up drawings
+        for _, line in pairs({drawings.Box.TopLeft, drawings.Box.TopRight, drawings.Box.BottomLeft, drawings.Box.BottomRight}) do
+            line:Remove()
+        end
+        drawings.Box.Text:Remove()
+        
+        for _, circle in pairs(drawings.Skeleton) do
+            circle:Remove()
+        end
+        
+        self.Players[player] = nil
+    end
+end
+
+-- Aimbot System
+local Aimbot = {}
+
+function Aimbot:GetClosestPlayer()
+    local closestPlayer = nil
+    local closestDistance = Settings.Aimbot.FOV
+    local mousePos = UserInputService:GetMouseLocation()
+    
+    for player, drawings in pairs(ESP.Players) do
+        local character = player.Character
+        if not character then continue end
+        
+        local targetPart = character:FindFirstChild(Settings.Aimbot.TargetPart)
+        if not targetPart then continue end
+        
+        if Settings.Aimbot.TeamCheck and player.Team == LocalPlayer.Team then
+            continue
+        end
+        
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if not humanoid or humanoid.Health <= 0 then
+            continue
+        end
+        
+        local screenPos, onScreen = ESP:WorldToScreen(targetPart.Position)
+        if not onScreen then continue end
+        
+        if Settings.Aimbot.WallCheck and not ESP:IsVisible(targetPart.Position) then
+            continue
+        end
+        
+        local distance = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+        
+        if distance < closestDistance then
+            closestDistance = distance
+            closestPlayer = player
+        end
+    end
+    
+    return closestPlayer
+end
+
+function Aimbot:CalculatePrediction(targetPosition, targetVelocity)
+    if not Settings.Prediction.Enabled then
+        return targetPosition
+    end
+    
+    local origin = Camera.CFrame.Position
+    local distance = (targetPosition - origin).Magnitude
+    local timeToTarget = distance / Settings.Prediction.BulletSpeed
+    
+    -- Simple prediction: target position + (velocity * time)
+    local predictedPosition = targetPosition + (targetVelocity * timeToTarget)
+    
+    -- Account for bullet drop (gravity)
+    predictedPosition = predictedPosition - Vector3.new(0, Settings.Prediction.Gravity * timeToTarget^2 * 0.5, 0)
+    
+    return predictedPosition
+end
+
+function Aimbot:AimAt(position)
+    local currentCF = Camera.CFrame
+    local targetDirection = (position - currentCF.Position).Unit
+    
+    local smoothFactor = math.clamp(Settings.Aimbot.Smoothness, 0.01, 1)
+    local newLookVector = currentCF.LookVector:Lerp(targetDirection, smoothFactor)
+    
+    Camera.CFrame = CFrame.new(currentCF.Position, currentCF.Position + newLookVector)
+end
+
+-- Wall Bang System
+local WallBang = {}
+
+function WallBang:GetPenetrationPoints(startPos, endPos)
+    if not Settings.WallBang.Enabled then
+        return {endPos}
+    end
+    
+    local points = {}
+    local direction = (endPos - startPos).Unit
+    local distance = (endPos - startPos).Magnitude
+    
+    local raycastParams = RaycastParams.new()
+    raycastParams.FilterDescendantsInstances = {LocalPlayer.Character}
+    raycastParams.FilterType = Enum.RaycastFilterType.Blacklist
+    
+    local currentPos = startPos
+    local remainingPenetration = Settings.WallBang.PenetrationPower
+    
+    while remainingPenetration > 0 and (currentPos - startPos).Magnitude < distance do
+        local result = Workspace:Raycast(currentPos, direction * Settings.WallBang.MaxPenetrationDepth, raycastParams)
+        
+        if result then
+            -- Hit something
+            local material = result.Material
+            local penetrationResistance = self:GetMaterialResistance(material)
+            
+            remainingPenetration = remainingPenetration - penetrationResistance
+            
+            if remainingPenetration > 0 then
+                -- Can penetrate, continue
+                currentPos = result.Position + direction * 0.1
+                table.insert(points, result.Position)
+            else
+                -- Can't penetrate further
+                break
+            end
+        else
+            -- No hit, reached target
+            table.insert(points, endPos)
+            break
+        end
+    end
+    
+    return points
+end
+
+function WallBang:GetMaterialResistance(material)
+    local resistances = {
+        [Enum.Material.Air] = 0,
+        [Enum.Material.Wood] = 5,
+        [Enum.Material.WoodPlanks] = 8,
+        [Enum.Material.Plastic] = 10,
+        [Enum.Material.Glass] = 15,
+        [Enum.Material.Metal] = 30,
+        [Enum.Material.Concrete] = 40,
+        [Enum.Material.Brick] = 35,
+        [Enum.Material.Stone] = 45,
+        [Enum.Material.DiamondPlate] = 50,
+        [Enum.Material.ForceField] = 100,
+    }
+    
+    return resistances[material] or 25
+end
+
+-- Skybox Changer
+local Skybox = {}
+
+function Skybox:Change(skyboxId)
+    if not Settings.Visuals.SkyboxEnabled then return end
+    
+    local Lighting = game:GetService("Lighting")
+    
+    -- Remove existing skybox
+    for _, child in ipairs(Lighting:GetChildren()) do
+        if child:IsA("Sky") then
+            child:Destroy()
+        end
+    end
+    
+    -- Create new skybox
+    local sky = Instance.new("Sky")
+    sky.SkyboxBk = "rbxassetid://" .. skyboxId
+    sky.SkyboxDn = "rbxassetid://" .. skyboxId
+    sky.SkyboxFt = "rbxassetid://" .. skyboxId
+    sky.SkyboxLf = "rbxassetid://" .. skyboxId
+    sky.SkyboxRt = "rbxassetid://" .. skyboxId
+    sky.SkyboxUp = "rbxassetid://" .. skyboxId
+    sky.Parent = Lighting
+end
+
+-- Initialize
+local ScreenGui, MainFrame, OptionsFrame = CreateUI()
+
+-- Create UI Controls
+CreateToggle(OptionsFrame, "ESP Enabled", Settings.ESP.Enabled, function(value)
+    Settings.ESP.Enabled = value
+end)
+
+CreateToggle(OptionsFrame, "Box ESP", Settings.ESP.BoxESP, function(value)
+    Settings.ESP.BoxESP = value
+end)
+
+CreateToggle(OptionsFrame, "Skeleton ESP", Settings.ESP.SkeletonESP, function(value)
+    Settings.ESP.SkeletonESP = value
+end)
+
+CreateToggle(OptionsFrame, "Show Distance", Settings.ESP.ShowDistance, function(value)
+    Settings.ESP.ShowDistance = value
+end)
+
+CreateToggle(OptionsFrame, "Aimbot", Settings.Aimbot.Enabled, function(value)
+    Settings.Aimbot.Enabled = value
+end)
+
+CreateToggle(OptionsFrame, "Wall Check", Settings.Aimbot.WallCheck, function(value)
+    Settings.Aimbot.WallCheck = value
+end)
+
+CreateToggle(OptionsFrame, "Team Check", Settings.Aimbot.TeamCheck, function(value)
+    Settings.Aimbot.TeamCheck = value
+end)
+
+CreateToggle(OptionsFrame, "Prediction", Settings.Prediction.Enabled, function(value)
+    Settings.Prediction.Enabled = value
+end)
+
+CreateToggle(OptionsFrame, "Wall Bang", Settings.WallBang.Enabled, function(value)
+    Settings.WallBang.Enabled = value
+end)
+
+CreateSlider(OptionsFrame, "Aimbot Smoothness", 1, 100, 50, function(value)
+    Settings.Aimbot.Smoothness = value / 100
+end)
+
+CreateSlider(OptionsFrame, "Aimbot FOV", 50, 500, 100, function(value)
+    Settings.Aimbot.FOV = value
+end)
+
+CreateSlider(OptionsFrame, "Max ESP Distance", 100, 2000, 1000, function(value)
+    Settings.ESP.MaxDistance = value
+end)
+
+-- Player Management
+for _, player in ipairs(Players:GetPlayers()) do
+    ESP:AddPlayer(player)
+end
+
+Players.PlayerAdded:Connect(function(player)
+    ESP:AddPlayer(player)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    ESP:RemovePlayer(player)
+end)
+
+-- Main Loop
+local aimbotKey = Enum.UserInputType.MouseButton2 -- Right click
+
+RunService.RenderStepped:Connect(function()
+    -- Update ESP
+    ESP:Update()
+    
+    -- Aimbot
+    if Settings.Aimbot.Enabled and UserInputService:IsMouseButtonPressed(aimbotKey) then
+        local target = Aimbot:GetClosestPlayer()
+        if target then
+            local character = target.Character
+            local targetPart = character and character:FindFirstChild(Settings.Aimbot.TargetPart)
+            
+            if targetPart then
+                local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+                local velocity = humanoidRootPart and humanoidRootPart.Velocity or Vector3.new()
+                
+                local predictedPosition = Aimbot:CalculatePrediction(targetPart.Position, velocity)
+                Aimbot:AimAt(predictedPosition)
+            end
+        end
+    end
+end)
+
+-- Toggle UI visibility
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed and input.KeyCode == Enum.KeyCode.Insert then
+        MainFrame.Visible = not MainFrame.Visible
+    end
+end)
+
+print("Game UI Loaded - Press INSERT to toggle menu")
